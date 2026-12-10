@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0d05">
+<title>EV Charging Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0d05;--bg2:#12170a;--card:#161c0c;--card2:#1d2510;--line:#2a3518;--text:#f2f7e6;--muted:#8d9a74;--lime:#d4f53c;--lime2:#a6d71c;--ink:#0d1205;--red:#ff7a6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:Sora,system-ui,sans-serif}
+body{background:radial-gradient(120% 60% at 50% -10%,#2b3a0c 0%,var(--bg) 60%) fixed,var(--bg);min-height:100vh}
+button{font-family:inherit;cursor:pointer;border:0;color:inherit;background:none}
+.app{max-width:480px;margin:0 auto;padding:18px 18px 130px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.who{display:flex;align-items:center;gap:12px}
+.avatar{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--lime),var(--lime2));display:grid;place-items:center;color:var(--ink);box-shadow:0 0 0 3px #1d2510,0 0 24px #d4f53c55}
+.who b{display:block;font-size:16px}
+.who span{font-size:12px;color:var(--muted)}
+.icon-btn{width:42px;height:42px;border-radius:14px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center}
+.icon-btn svg,.avatar svg{width:20px;height:20px}
+.view{display:none;animation:fade .35s ease}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hero{position:relative;border-radius:28px;padding:20px;background:linear-gradient(145deg,#e4ff5a 0%,var(--lime) 40%,var(--lime2) 100%);color:var(--ink);overflow:hidden;box-shadow:0 20px 50px -20px #b9e02a88}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,#ffffff55,transparent 70%)}
+.hero .lbl{font-size:13px;font-weight:600;opacity:.75}
+.amount{font-size:40px;font-weight:800;letter-spacing:-1.5px;margin:6px 0 10px;line-height:1}
+.amount small{font-size:22px;font-weight:700}
+.amount .cur{font-size:20px;font-weight:700;margin-right:4px;vertical-align:8px}
+.chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:99px;background:var(--ink);color:var(--lime);font-size:12px;font-weight:600}
+.chip.soft{background:#0d120522;color:var(--ink)}
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:20px;position:relative;z-index:1}
+.act{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11.5px;font-weight:600}
+.act i{width:50px;height:50px;border-radius:16px;background:var(--ink);color:var(--lime);display:grid;place-items:center;transition:transform .15s}
+.act:active i{transform:scale(.92)}
+.act svg{width:20px;height:20px}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:24px 2px 12px}
+.sec h3{margin:0;font-size:15px;font-weight:600}
+.pill{font-size:12px;padding:6px 12px;border-radius:99px;background:var(--card2);border:1px solid var(--line);color:var(--text)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:20px;padding:14px}
+.tile .k{font-size:11.5px;color:var(--muted)}
+.tile .v{font-size:20px;font-weight:700;margin-top:6px;letter-spacing:-.5px}
+.tile .v.lime{color:var(--lime)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:4px 14px}
+.row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.ic{width:42px;height:42px;flex:none;border-radius:14px;background:var(--card2);border:1px solid var(--line);color:var(--lime);display:grid;place-items:center}
+.ic svg{width:18px;height:18px}
+.mid{flex:1;min-width:0}
+.mid b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mid span{font-size:11.5px;color:var(--muted)}
+.end{text-align:right}
+.end b{display:block;font-size:14px;color:var(--red);font-weight:600}
+.end span{font-size:11px;color:var(--muted)}
+.del{margin-top:4px;font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.del.armed{background:var(--red);color:var(--ink);border-color:var(--red)}
+.empty{text-align:center;color:var(--muted);font-size:13px;padding:26px 10px}
+.empty b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px}
+.chart{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:24px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end}
+.col .bar{width:100%;max-width:34px;border-radius:10px;background:var(--card2);border:1px solid var(--line);position:relative;min-height:6px;transition:height .5s}
+.col .bar.on{background:linear-gradient(180deg,var(--lime),var(--lime2));border:0;box-shadow:0 0 20px #d4f53c55}
+.col .bar em{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;color:var(--muted);white-space:nowrap}
+.col .bar.on em{color:var(--lime)}
+.col span{font-size:11px;color:var(--muted)}
+.hb{margin-bottom:14px}
+.hb:last-child{margin-bottom:0}
+.hb .l{display:flex;justify-content:space-between;font-size:13px;margin-bottom:7px;gap:10px}
+.hb .l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{height:10px;border-radius:99px;background:var(--card2);overflow:hidden}
+.track div{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--lime2),var(--lime))}
+.note{font-size:12.5px;color:var(--muted);line-height:1.5;margin:0 0 12px}
+textarea#csv{width:100%;height:180px;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:12px;font:12px ui-monospace,monospace;resize:vertical}
+.cta{width:100%;padding:16px;border-radius:99px;background:linear-gradient(90deg,var(--lime2),var(--lime));color:var(--ink);font-weight:700;font-size:15px;margin-top:14px;box-shadow:0 10px 30px -10px #d4f53caa}
+.cta:active{transform:scale(.98)}
+.tabbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:calc(100% - 28px);max-width:452px;height:70px;border-radius:26px;background:linear-gradient(145deg,#e4ff5a,var(--lime) 50%,var(--lime2));display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:center;color:var(--ink);box-shadow:0 18px 40px -12px #000,0 0 30px -8px #d4f53c88;z-index:10}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:600;opacity:.55}
+.tab svg{width:20px;height:20px}
+.tab.on{opacity:1}
+.fab{justify-self:center;width:66px;height:66px;margin-top:-34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a4d10,var(--ink) 70%);color:var(--lime);display:grid;place-items:center;border:4px solid var(--bg);box-shadow:0 0 0 2px var(--lime2),0 0 30px #d4f53c77}
+.fab svg{width:28px;height:28px}
+.fab:active{transform:scale(.94)}
+.scrim{position:fixed;inset:0;background:#000a;backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+.sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);width:100%;max-width:480px;max-height:92vh;overflow-y:auto;background:linear-gradient(180deg,#1a220d,var(--bg) 70%);border:1px solid var(--line);border-bottom:0;border-radius:30px 30px 0 0;padding:12px 18px 26px;transition:transform .32s cubic-bezier(.2,.9,.3,1);z-index:21}
+body.sheet-open .scrim{opacity:1;pointer-events:auto}
+body.sheet-open .sheet{transform:translate(-50%,0)}
+.grab{width:44px;height:5px;border-radius:99px;background:var(--line);margin:0 auto 14px}
+.sh-head{display:flex;justify-content:space-between;align-items:center}
+.sh-head h3{margin:0;font-size:17px}
+.costbox{text-align:center;margin:18px 0 8px}
+.costbox .k{font-size:12px;color:var(--muted)}
+.costin{display:flex;justify-content:center;align-items:baseline;gap:6px;margin-top:6px}
+.costin span{font-size:22px;font-weight:700;color:var(--lime)}
+.costin input{width:190px;background:none;border:0;outline:0;color:var(--lime);font:800 46px Sora,sans-serif;text-align:left;letter-spacing:-1.5px;padding:0}
+.costin input::placeholder{color:#d4f53c44}
+.glow{height:2px;margin:6px auto 0;width:70%;background:linear-gradient(90deg,transparent,var(--lime),transparent)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.f{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.f.full{grid-column:1/-1}
+.f label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+.f input{width:100%;background:none;border:0;outline:0;color:var(--text);font:500 16px Sora,sans-serif;padding:0;color-scheme:dark}
+.f:focus-within{border-color:var(--lime2);box-shadow:0 0 0 3px #d4f53c22}
+.types{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.type{padding:9px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted)}
+.type.on{background:var(--lime);color:var(--ink);border-color:var(--lime);box-shadow:0 0 16px #d4f53c55}
+.live{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:14px;padding:0 4px}
+.live b{color:var(--lime)}
+#toast{position:fixed;top:18px;left:50%;transform:translate(-50%,-80px);background:var(--lime);color:var(--ink);padding:11px 18px;border-radius:99px;font-size:13px;font-weight:700;transition:transform .3s;z-index:30;box-shadow:0 10px 30px -10px #d4f53c}
+#toast.show{transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+  <div class="who">
+    <div class="avatar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></div>
+    <div><b>EV Charge</b><span>Spending tracker</span></div>
+  </div>
+  <button class="icon-btn" data-go="export" aria-label="Export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></button>
+</header>
+
+<main>
+<section class="view active" id="v-home">
+  <div class="hero">
+    <div class="lbl">Total charging spend</div>
+    <div class="amount" id="hTotal"><span class="cur">RM</span>0<small>.00</small></div>
+    <div class="chips"><span class="chip" id="hTrend">— vs last month</span><span class="chip soft" id="hSessions">0 sessions</span></div>
+    <div class="actions">
+      <button class="act" data-open="add"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i>Add</button>
+      <button class="act" data-go="stats"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></i>Stats</button>
+      <button class="act" data-go="history"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></i>History</button>
+      <button class="act" data-go="export"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></i>Export</button>
+    </div>
+  </div>
+
+  <div class="sec"><h3>This month</h3><span class="pill" id="monthName"></span></div>
+  <div class="tiles">
+    <div class="tile"><div class="k">Spent</div><div class="v lime" id="tMonth">RM 0.00</div></div>
+    <div class="tile"><div class="k">Energy</div><div class="v" id="tKwh">0 kWh</div></div>
+    <div class="tile"><div class="k">Avg cost / kWh</div><div class="v" id="tAvg">RM 0.00</div></div>
+    <div class="tile"><div class="k">Sessions</div><div class="v" id="tCount">0</div></div>
+  </div>
+
+  <div class="sec"><h3>Recent sessions</h3><button class="pill" data-go="history">View all ›</button></div>
+  <div id="recent"></div>
+</section>
+
+<section class="view" id="v-history">
+  <div class="sec" style="margin-top:4px"><h3>All sessions</h3><span class="pill" id="histCount">0</span></div>
+  <div id="history"></div>
+</section>
+
+<section class="view" id="v-stats">
+  <div class="tiles" style="margin-top:4px">
+    <div class="tile"><div class="k">All-time spend</div><div class="v lime" id="sTotal">RM 0.00</div></div>
+    <div class="tile"><div class="k">All-time energy</div><div class="v" id="sKwh">0 kWh</div></div>
+    <div class="tile"><div class="k">Avg cost / kWh</div><div class="v" id="sAvg">RM 0.00</div></div>
+    <div class="tile"><div class="k">Avg per session</div><div class="v" id="sPer">RM 0.00</div></div>
+  </div>
+  <div class="sec"><h3>Monthly spend</h3><span class="pill">Last 6 months</span></div>
+  <div class="panel"><div class="chart" id="chart"></div></div>
+  <div class="sec"><h3>By charger type</h3></div>
+  <div class="panel" id="byType"></div>
+  <div class="sec"><h3>Top stations</h3></div>
+  <div class="panel" id="byStation"></div>
+</section>
+
+<section class="view" id="v-export">
+  <div class="sec" style="margin-top:4px"><h3>Export backup</h3></div>
+  <div class="panel">
+    <p class="note">Your data lives only in this phone's browser. Copy this CSV and paste it into Google Sheets or Excel now and then as a backup.</p>
+    <textarea id="csv" readonly></textarea>
+    <button class="cta" id="copyBtn">Copy CSV</button>
+  </div>
+</section>
+</main>
+</div>
+
+<nav class="tabbar">
+  <button class="tab on" data-go="home"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10.5V21h6v-6h6v6h6V10.5z"/></svg>Home</button>
+  <button class="tab" data-go="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Stats</button>
+  <button class="fab" data-open="add" aria-label="Add session"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></button>
+  <button class="tab" data-go="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>History</button>
+  <button class="tab" data-go="export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Export</button>
+</nav>
+
+<div class="scrim" data-close></div>
+<form class="sheet" id="form" autocomplete="off">
+  <div class="grab"></div>
+  <div class="sh-head"><h3>New charging session</h3><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="costbox">
+    <div class="k">Amount paid</div>
+    <div class="costin"><span>RM</span><input type="number" id="fCost" step="0.01" min="0" inputmode="decimal" placeholder="0.00" required></div>
+    <div class="glow"></div>
+  </div>
+  <div class="fields">
+    <div class="f"><label for="fKwh">Energy (kWh)</label><input type="number" id="fKwh" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required></div>
+    <div class="f"><label for="fDate">Date</label><input type="date" id="fDate" required></div>
+    <div class="f full"><label for="fStation">Station / location</label><input type="text" id="fStation" maxlength="80" placeholder="e.g. Gentari, Mid Valley" list="stList"></div>
+    <div class="f full"><label>Charger type</label><div class="types" id="types"></div></div>
+    <div class="f full"><label for="fNotes">Notes (optional)</label><input type="text" id="fNotes" maxlength="120" placeholder="e.g. 20% → 80%"></div>
+  </div>
+  <datalist id="stList"></datalist>
+  <div class="live"><span>Cost per kWh</span><b id="livePer">RM 0.00</b></div>
+  <button class="cta" type="submit">Save session</button>
+</form>
+<div id="toast"></div>
+
+<script>
+const KEY='evcharge-sessions-v1';
+const TYPES=['AC','DC fast','Home (AC)','Other'];
+const TYPE_MAP={'DC cepat':'DC fast','Rumah (AC)':'Home (AC)','Lain':'Other'};
+let sessions=[];
+try{sessions=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){sessions=[]}
+if(!Array.isArray(sessions))sessions=[];
+sessions.forEach(s=>{if(TYPE_MAP[s.type])s.type=TYPE_MAP[s.type]});
+let selType='AC';
+
+const $=id=>document.getElementById(id);
+function save(){try{localStorage.setItem(KEY,JSON.stringify(sessions));return true}catch(e){toast('This browser blocks saving data');return false}}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),1800)}
+const fmt=n=>Number(n||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const rm=n=>'RM '+fmt(n);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+function todayStr(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mk=d=>d.slice(0,7);
+function shiftMonth(key,n){let[y,m]=key.split('-').map(Number);m+=n;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+'-'+pad(m)}
+function fmtDate(d){const[y,m,dd]=d.split('-');return Number(dd)+' '+MON[Number(m)-1]+' '+y}
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const ICON_DC='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>';
+const ICON_AC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>';
+const ICON_HOME='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10.5V21h6v-6h6v6h6V10.5z"/></svg>';
+const iconFor=t=>t==='DC fast'?ICON_DC:t==='Home (AC)'?ICON_HOME:ICON_AC;
+
+function rowHTML(x,withDel){
+  const per=x.kwh>0?rm(x.cost/x.kwh)+'/kWh':'';
+  return `<div class="row"><div class="ic">${iconFor(x.type)}</div>
+  <div class="mid"><b>${esc(x.station||'Unnamed station')}</b><span>${fmtDate(x.date)} · ${fmt(x.kwh)} kWh · ${esc(x.type)}</span>${x.notes?`<span style="display:block">${esc(x.notes)}</span>`:''}</div>
+  <div class="end"><b>-${rm(x.cost)}</b><span>${per}</span>${withDel?`<br><button class="del" data-id="${esc(x.id)}" type="button">Delete</button>`:''}</div></div>`;
+}
+const EMPTY='<div class="list"><div class="empty"><b>No sessions yet</b>Tap the ⚡ button to log your first charge.</div></div>';
+
+function hbars(map){
+  const keys=Object.keys(map).sort((a,b)=>map[b]-map[a]).slice(0,5);
+  if(!keys.length)return '<div class="empty" style="padding:10px">No data yet</div>';
+  const max=Math.max(...keys.map(k=>map[k]));
+  return keys.map(k=>`<div class="hb"><div class="l"><span>${esc(k)}</span><b>${rm(map[k])}</b></div><div class="track"><div style="width:${(map[k]/max*100).toFixed(1)}%"></div></div></div>`).join('');
+}
+
+function render(){
+  const sorted=[...sessions].sort((a,b)=>(b.date+b.id).localeCompare(a.date+a.id));
+  const total=sum(sessions,x=>x.cost),kwh=sum(sessions,x=>x.kwh);
+  const cur=mk(todayStr()),prev=shiftMonth(cur,-1);
+  const thisM=sessions.filter(x=>mk(x.date)===cur),lastM=sessions.filter(x=>mk(x.date)===prev);
+  const mSpend=sum(thisM,x=>x.cost),mKwh=sum(thisM,x=>x.kwh),lSpend=sum(lastM,x=>x.cost);
+
+  const [i,d]=fmt(total).split('.');
+  $('hTotal').innerHTML=`<span class="cur">RM</span>${i}<small>.${d}</small>`;
+  $('hSessions').textContent=sessions.length+(sessions.length===1?' session':' sessions');
+  if(lSpend>0){const p=(mSpend-lSpend)/lSpend*100;$('hTrend').textContent=(p>=0?'↑ ':'↓ ')+Math.abs(p).toFixed(0)+'% vs last month'}
+  else $('hTrend').textContent=mSpend>0?'First month tracked':'No spend this month';
+
+  $('monthName').textContent=MON[Number(cur.slice(5))-1]+' '+cur.slice(0,4);
+  $('tMonth').textContent=rm(mSpend);
+  $('tKwh').textContent=fmt(mKwh)+' kWh';
+  $('tAvg').textContent=rm(mKwh>0?mSpend/mKwh:0);
+  $('tCount').textContent=thisM.length;
+
+  $('recent').innerHTML=sorted.length?'<div class="list">'+sorted.slice(0,4).map(x=>rowHTML(x,false)).join('')+'</div>':EMPTY;
+  $('history').innerHTML=sorted.length?'<div class="list">'+sorted.map(x=>rowHTML(x,true)).join('')+'</div>':EMPTY;
+  $('histCount').textContent=sessions.length+' total';
+
+  $('sTotal').textContent=rm(total);
+  $('sKwh').textContent=fmt(kwh)+' kWh';
+  $('sAvg').textContent=rm(kwh>0?total/kwh:0);
+  $('sPer').textContent=rm(sessions.length?total/sessions.length:0);
+
+  const months=[];for(let n=5;n>=0;n--)months.push(shiftMonth(cur,-n));
+  const mv=months.map(m=>sum(sessions.filter(x=>mk(x.date)===m),x=>x.cost));
+  const mmax=Math.max(1,...mv);
+  $('chart').innerHTML=months.map((m,j)=>`<div class="col"><div class="bar${m===cur?' on':''}" style="height:${Math.max(4,mv[j]/mmax*100)}%"><em>${mv[j]>0?Math.round(mv[j]):''}</em></div><span>${MON[Number(m.slice(5))-1]}</span></div>`).join('');
+
+  const bt={},bs={};
+  sessions.forEach(x=>{bt[x.type]=(bt[x.type]||0)+x.cost;const s=x.station||'Unnamed';bs[s]=(bs[s]||0)+x.cost});
+  $('byType').innerHTML=hbars(bt);
+  $('byStation').innerHTML=hbars(bs);
+  $('stList').innerHTML=Object.keys(bs).filter(s=>s!=='Unnamed').map(s=>`<option value="${esc(s)}">`).join('');
+
+  const lines=['date,station,type,kwh,cost_rm,rm_per_kwh,notes'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  [...sessions].sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>lines.push([x.date,q(x.station),q(x.type),x.kwh.toFixed(2),x.cost.toFixed(2),x.kwh>0?(x.cost/x.kwh).toFixed(3):'',q(x.notes)].join(',')));
+  $('csv').value=lines.join('\n');
+}
+
+function go(v){
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active',s.id==='v-'+v));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.go===v));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function renderTypes(){$('types').innerHTML=TYPES.map(t=>`<button type="button" class="type${t===selType?' on':''}" data-type="${t}">${t}</button>`).join('')}
+function openSheet(){$('fDate').value=todayStr();renderTypes();updLive();document.body.classList.add('sheet-open');setTimeout(()=>$('fCost').focus(),320)}
+function closeSheet(){document.body.classList.remove('sheet-open')}
+function updLive(){const c=parseFloat($('fCost').value),k=parseFloat($('fKwh').value);$('livePer').textContent=rm(c>=0&&k>0?c/k:0)}
+
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+  if(e.target.closest('[data-open]')){openSheet();return}
+  if(e.target.closest('[data-close]')){closeSheet();return}
+  const ty=e.target.closest('[data-type]');if(ty){selType=ty.dataset.type;renderTypes();return}
+  const del=e.target.closest('.del');
+  if(del){
+    if(!del.classList.contains('armed')){del.classList.add('armed');del.textContent='Tap to confirm';setTimeout(()=>{del.classList.remove('armed');del.textContent='Delete'},3000);return}
+    sessions=sessions.filter(x=>x.id!==del.dataset.id);save();render();toast('Session deleted');
+  }
+});
+$('fCost').addEventListener('input',updLive);
+$('fKwh').addEventListener('input',updLive);
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const kwh=parseFloat($('fKwh').value),cost=parseFloat($('fCost').value);
+  if(!(kwh>0)||!(cost>=0)){toast('Check the amount and kWh');return}
+  sessions.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:$('fDate').value||todayStr(),station:$('fStation').value.trim(),type:selType,kwh:Math.round(kwh*100)/100,cost:Math.round(cost*100)/100,notes:$('fNotes').value.trim()});
+  if(save()){['fCost','fKwh','fNotes'].forEach(id=>$(id).value='');closeSheet();render();go('home');toast('⚡ Session saved')}
+});
+$('copyBtn').addEventListener('click',async()=>{
+  const ta=$('csv');
+  try{await navigator.clipboard.writeText(ta.value);toast('CSV copied')}
+  catch(e){ta.focus();ta.select();toast('Press and hold to copy')}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+save();render();
+</script>
+</body>
+</html>
