@@ -108,6 +108,7 @@ body.sheet-open .sheet{transform:translate(-50%,0)}
 .f label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
 .f input{width:100%;background:none;border:0;outline:0;color:var(--text);font:500 16px Sora,sans-serif;padding:0;color-scheme:dark}
 .f:focus-within{border-color:var(--lime2);box-shadow:0 0 0 3px #d4f53c22}
+.f select{width:100%;background:none;border:0;outline:0;color:var(--text);font:500 16px Sora,sans-serif;padding:0;color-scheme:dark;margin-top:2px}
 .types{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .type{padding:9px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted)}
 .type.on{background:var(--lime);color:var(--ink);border-color:var(--lime);box-shadow:0 0 16px #d4f53c55}
@@ -202,6 +203,8 @@ body.sheet-open .sheet{transform:translate(-50%,0)}
     <div class="glow"></div>
   </div>
   <div class="fields">
+    <div class="f full"><label for="fModel">Car model</label><select id="fModel" required></select></div>
+    <div class="f full"><label for="fBatt">Battery size (kWh) - required</label><input type="number" id="fBatt" step="0.01" min="0.01" inputmode="decimal" placeholder="Select a model or type it" required></div>
     <div class="f"><label for="fPrice">Price per kWh (RM)</label><input type="number" id="fPrice" step="0.001" min="0" inputmode="decimal" placeholder="0.00"></div>
     <div class="f"><label for="fKwh">Energy received (kWh)</label><input type="number" id="fKwh" step="0.01" min="0.01" inputmode="decimal" placeholder="auto from price" required></div>
     <div class="f"><label for="fDate">Date</label><input type="date" id="fDate" required></div>
@@ -219,6 +222,14 @@ body.sheet-open .sheet{transform:translate(-50%,0)}
 const KEY='evcharge-sessions-v1';
 const TYPES=['AC','DC fast','Home (AC)','Other'];
 const TYPE_MAP={'DC cepat':'DC fast','Rumah (AC)':'Home (AC)','Lain':'Other'};
+const CARS=[
+  {name:'Proton e.MAS 5 Prime',kwh:30.12},
+  {name:'Proton e.MAS 5 Premium',kwh:40.16},
+  {name:'Proton e.MAS 7 Prime',kwh:49.52},
+  {name:'Proton e.MAS 7 Premium',kwh:60.22},
+  {name:'Proton e.MAS 7 Premium Plus',kwh:68.39},
+  {name:'Other',kwh:null}
+];
 let sessions=[];
 try{sessions=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){sessions=[]}
 if(!Array.isArray(sessions))sessions=[];
@@ -247,7 +258,7 @@ const iconFor=t=>t==='DC fast'?ICON_DC:t==='Home (AC)'?ICON_HOME:ICON_AC;
 function rowHTML(x,withDel){
   const per=x.kwh>0?rm(x.cost/x.kwh)+'/kWh':'';
   return `<div class="row"><div class="ic">${iconFor(x.type)}</div>
-  <div class="mid"><b>${esc(x.station||'Unnamed station')}</b><span>${fmtDate(x.date)} · ${fmt(x.kwh)} kWh · ${esc(x.type)}</span>${x.notes?`<span style="display:block">${esc(x.notes)}</span>`:''}</div>
+  <div class="mid"><b>${esc(x.station||'Unnamed station')}</b><span>${fmtDate(x.date)} · ${fmt(x.kwh)} kWh · ${esc(x.type)}${x.model?' · '+esc(x.model):''}</span>${x.notes?`<span style="display:block">${esc(x.notes)}</span>`:''}</div>
   <div class="end"><b>-${rm(x.cost)}</b><span>${per}</span>${withDel?`<br><button class="edit" data-edit="${esc(x.id)}" type="button">Edit</button><button class="del" data-id="${esc(x.id)}" type="button">Delete</button>`:''}</div></div>`;
 }
 const EMPTY='<div class="list"><div class="empty"><b>No sessions yet</b>Tap the ⚡ button to log your first charge.</div></div>';
@@ -298,9 +309,9 @@ function render(){
   $('byStation').innerHTML=hbars(bs);
   $('stList').innerHTML=Object.keys(bs).filter(s=>s!=='Unnamed').map(s=>`<option value="${esc(s)}">`).join('');
 
-  const lines=['date,station,type,kwh,cost_rm,rm_per_kwh,notes'];
+  const lines=['date,model,battery_kwh,station,type,kwh,cost_rm,rm_per_kwh,notes'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  [...sessions].sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>lines.push([x.date,q(x.station),q(x.type),x.kwh.toFixed(2),x.cost.toFixed(2),x.kwh>0?(x.cost/x.kwh).toFixed(3):'',q(x.notes)].join(',')));
+  [...sessions].sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>lines.push([x.date,q(x.model),x.battery||'',q(x.station),q(x.type),x.kwh.toFixed(2),x.cost.toFixed(2),x.kwh>0?(x.cost/x.kwh).toFixed(3):'',q(x.notes)].join(',')));
   $('csv').value=lines.join('\n');
 }
 
@@ -321,6 +332,8 @@ function openSheet(id){
   $('fDate').value=x?x.date:todayStr();
   $('fStation').value=x?x.station:'';
   $('fNotes').value=x?x.notes:'';
+  $('fModel').value=x&&x.model?x.model:'';
+  $('fBatt').value=x&&x.battery?x.battery:'';
   selType=x?x.type:'AC';
   renderTypes();updLive();document.body.classList.add('sheet-open');setTimeout(()=>$('fCost').focus(),320);
 }
@@ -343,12 +356,15 @@ document.addEventListener('click',e=>{
 });
 $('fCost').addEventListener('input',autoKwh);
 $('fPrice').addEventListener('input',autoKwh);
+$('fModel').addEventListener('change',()=>{const c=CARS.find(c=>c.name===$('fModel').value);if(c&&c.kwh)$('fBatt').value=c.kwh});
 $('fKwh').addEventListener('input',updLive);
 $('form').addEventListener('submit',e=>{
   e.preventDefault();
   const kwh=parseFloat($('fKwh').value),cost=parseFloat($('fCost').value);
   if(!(kwh>0)||!(cost>=0)){toast('Check the amount and kWh');return}
-  const rec={date:$('fDate').value||todayStr(),station:$('fStation').value.trim(),type:selType,kwh:Math.round(kwh*100)/100,cost:Math.round(cost*100)/100,notes:$('fNotes').value.trim()};
+  if(!$('fModel').value){toast('Please choose a car model');return}
+  if(!(parseFloat($('fBatt').value)>0)){toast('Battery size is required');return}
+  const rec={model:$('fModel').value,battery:parseFloat($('fBatt').value),date:$('fDate').value||todayStr(),station:$('fStation').value.trim(),type:selType,kwh:Math.round(kwh*100)/100,cost:Math.round(cost*100)/100,notes:$('fNotes').value.trim()};
   if(editingId){const i=sessions.findIndex(s=>s.id===editingId);if(i>-1)sessions[i]={id:editingId,...rec}}
   else sessions.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...rec});
   const wasEdit=!!editingId;editingId=null;
@@ -360,6 +376,7 @@ $('copyBtn').addEventListener('click',async()=>{
   catch(e){ta.focus();ta.select();toast('Press and hold to copy')}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+$('fModel').innerHTML='<option value="">Select car model</option>'+CARS.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}${c.kwh?' ('+c.kwh+' kWh)':''}</option>`).join('');
 save();render();
 </script>
 </body>
