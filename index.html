@@ -92,6 +92,8 @@ textarea#csv{width:100%;height:180px;background:var(--bg2);color:var(--text);bor
 .sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);width:100%;max-width:480px;max-height:92vh;overflow-y:auto;background:linear-gradient(180deg,#1a220d,var(--bg) 70%);border:1px solid var(--line);border-bottom:0;border-radius:30px 30px 0 0;padding:12px 18px 26px;transition:transform .32s cubic-bezier(.2,.9,.3,1);z-index:21}
 body.sheet-open .scrim{opacity:1;pointer-events:auto}
 body.sheet-open .sheet{transform:translate(-50%,0)}
+body.car-open .scrim{opacity:1;pointer-events:auto}
+body.car-open #carSheet{transform:translate(-50%,0)}
 .grab{width:44px;height:5px;border-radius:99px;background:var(--line);margin:0 auto 14px}
 .sh-head{display:flex;justify-content:space-between;align-items:center}
 .sh-head h3{margin:0;font-size:17px}
@@ -140,6 +142,12 @@ body.sheet-open .sheet{transform:translate(-50%,0)}
       <button class="act" data-go="history"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></i>History</button>
       <button class="act" data-go="export"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></i>Export</button>
     </div>
+  </div>
+
+  <div class="panel" style="display:flex;align-items:center;gap:12px;margin-bottom:4px">
+    <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></div>
+    <div class="mid"><b id="carName">No car set</b><span id="carBatt">Set your car once</span></div>
+    <button class="pill" data-car="open" type="button">Change</button>
   </div>
 
   <div class="sec"><h3>This month</h3><span class="pill" id="monthName"></span></div>
@@ -194,6 +202,16 @@ body.sheet-open .sheet{transform:translate(-50%,0)}
 </nav>
 
 <div class="scrim" data-close></div>
+<form class="sheet" id="carSheet" autocomplete="off">
+  <div class="grab"></div>
+  <div class="sh-head"><h3>My car</h3><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p class="note" style="margin-top:14px">Set this once. Every new charging session will use this car and battery size.</p>
+  <div class="fields">
+    <div class="f full"><label for="cModel">Car model</label><select id="cModel" required></select></div>
+    <div class="f full"><label for="cBatt">Battery size (kWh)</label><input type="number" id="cBatt" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required></div>
+  </div>
+  <button class="cta" type="submit">Save my car</button>
+</form>
 <form class="sheet" id="form" autocomplete="off">
   <div class="grab"></div>
   <div class="sh-head"><h3 id="shTitle">New charging session</h3><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -203,8 +221,6 @@ body.sheet-open .sheet{transform:translate(-50%,0)}
     <div class="glow"></div>
   </div>
   <div class="fields">
-    <div class="f full"><label for="fModel">Car model</label><select id="fModel" required></select></div>
-    <div class="f full"><label for="fBatt">Battery size (kWh) - required</label><input type="number" id="fBatt" step="0.01" min="0.01" inputmode="decimal" placeholder="Select a model or type it" required></div>
     <div class="f"><label for="fPrice">Price per kWh (RM)</label><input type="number" id="fPrice" step="0.001" min="0" inputmode="decimal" placeholder="0.00"></div>
     <div class="f"><label for="fKwh">Energy received (kWh)</label><input type="number" id="fKwh" step="0.01" min="0.01" inputmode="decimal" placeholder="auto from price" required></div>
     <div class="f"><label for="fDate">Date</label><input type="date" id="fDate" required></div>
@@ -236,6 +252,8 @@ if(!Array.isArray(sessions))sessions=[];
 sessions.forEach(s=>{if(TYPE_MAP[s.type])s.type=TYPE_MAP[s.type]});
 let selType='AC';
 let editingId=null;
+let car=null;
+try{car=JSON.parse(localStorage.getItem('evcharge-car-v1')||'null')}catch(e){car=null}
 
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(sessions));return true}catch(e){toast('This browser blocks saving data');return false}}
@@ -322,6 +340,7 @@ function go(v){
 }
 function renderTypes(){$('types').innerHTML=TYPES.map(t=>`<button type="button" class="type${t===selType?' on':''}" data-type="${t}">${t}</button>`).join('')}
 function openSheet(id){
+  if(!car&&!id){openCar();return}
   const x=id?sessions.find(s=>s.id===id):null;
   editingId=x?x.id:null;
   $('shTitle').textContent=x?'Edit charging session':'New charging session';
@@ -332,12 +351,27 @@ function openSheet(id){
   $('fDate').value=x?x.date:todayStr();
   $('fStation').value=x?x.station:'';
   $('fNotes').value=x?x.notes:'';
-  $('fModel').value=x&&x.model?x.model:'';
-  $('fBatt').value=x&&x.battery?x.battery:'';
   selType=x?x.type:'AC';
   renderTypes();updLive();document.body.classList.add('sheet-open');setTimeout(()=>$('fCost').focus(),320);
 }
-function closeSheet(){document.body.classList.remove('sheet-open')}
+function closeSheet(){document.body.classList.remove('sheet-open','car-open')}
+function openCar(){
+  $('cModel').value=car?car.model:'';
+  $('cBatt').value=car?car.battery:'';
+  document.body.classList.add('car-open');
+}
+function renderCar(){
+  $('carName').textContent=car?car.model:'No car set';
+  $('carBatt').textContent=car?car.battery+' kWh battery':'Set your car once';
+}
+$('carSheet').addEventListener('submit',e=>{
+  e.preventDefault();
+  const b=parseFloat($('cBatt').value);
+  if(!$('cModel').value||!(b>0)){toast('Choose a model and battery size');return}
+  car={model:$('cModel').value,battery:Math.round(b*100)/100};
+  try{localStorage.setItem('evcharge-car-v1',JSON.stringify(car))}catch(err){toast('This browser blocks saving data');return}
+  closeSheet();renderCar();toast('Car saved');
+});
 function autoKwh(){const c=parseFloat($('fCost').value),p=parseFloat($('fPrice').value);if(c>=0&&p>0)$('fKwh').value=(c/p).toFixed(2);updLive()}
 function updLive(){const c=parseFloat($('fCost').value),k=parseFloat($('fKwh').value);$('livePer').textContent=rm(c>=0&&k>0?c/k:0)}
 
@@ -346,6 +380,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-open]')){openSheet();return}
   if(e.target.closest('[data-close]')){closeSheet();return}
   const ty=e.target.closest('[data-type]');if(ty){selType=ty.dataset.type;renderTypes();return}
+  if(e.target.closest('[data-car]')){openCar();return}
   const ed=e.target.closest('[data-edit]');
   if(ed){openSheet(ed.dataset.edit);return}
   const del=e.target.closest('.del');
@@ -356,16 +391,15 @@ document.addEventListener('click',e=>{
 });
 $('fCost').addEventListener('input',autoKwh);
 $('fPrice').addEventListener('input',autoKwh);
-$('fModel').addEventListener('change',()=>{const c=CARS.find(c=>c.name===$('fModel').value);if(c&&c.kwh)$('fBatt').value=c.kwh});
+$('cModel').addEventListener('change',()=>{const c=CARS.find(c=>c.name===$('cModel').value);if(c&&c.kwh)$('cBatt').value=c.kwh});
 $('fKwh').addEventListener('input',updLive);
 $('form').addEventListener('submit',e=>{
   e.preventDefault();
   const kwh=parseFloat($('fKwh').value),cost=parseFloat($('fCost').value);
   if(!(kwh>0)||!(cost>=0)){toast('Check the amount and kWh');return}
-  if(!$('fModel').value){toast('Please choose a car model');return}
-  if(!(parseFloat($('fBatt').value)>0)){toast('Battery size is required');return}
-  const rec={model:$('fModel').value,battery:parseFloat($('fBatt').value),date:$('fDate').value||todayStr(),station:$('fStation').value.trim(),type:selType,kwh:Math.round(kwh*100)/100,cost:Math.round(cost*100)/100,notes:$('fNotes').value.trim()};
-  if(editingId){const i=sessions.findIndex(s=>s.id===editingId);if(i>-1)sessions[i]={id:editingId,...rec}}
+  if(!car){toast('Set up your car first');openCar();return}
+  const rec={model:car.model,battery:car.battery,date:$('fDate').value||todayStr(),station:$('fStation').value.trim(),type:selType,kwh:Math.round(kwh*100)/100,cost:Math.round(cost*100)/100,notes:$('fNotes').value.trim()};
+  if(editingId){const i=sessions.findIndex(s=>s.id===editingId);if(i>-1){const old=sessions[i];sessions[i]={id:editingId,...rec,model:old.model||rec.model,battery:old.battery||rec.battery}}}
   else sessions.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...rec});
   const wasEdit=!!editingId;editingId=null;
   if(save()){['fCost','fPrice','fKwh','fNotes'].forEach(id=>$(id).value='');closeSheet();render();go('home');toast(wasEdit?'Session updated':'⚡ Session saved')}
@@ -376,7 +410,8 @@ $('copyBtn').addEventListener('click',async()=>{
   catch(e){ta.focus();ta.select();toast('Press and hold to copy')}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
-$('fModel').innerHTML='<option value="">Select car model</option>'+CARS.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}${c.kwh?' ('+c.kwh+' kWh)':''}</option>`).join('');
+$('cModel').innerHTML='<option value="">Select car model</option>'+CARS.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}${c.kwh?' ('+c.kwh+' kWh)':''}</option>`).join('');
+renderCar();
 save();render();
 </script>
 </body>
