@@ -60,6 +60,7 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit;background:none
 .end span{font-size:11px;color:var(--muted)}
 .del{margin-top:4px;font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
 .del.armed{background:var(--red);color:var(--ink);border-color:var(--red)}
+.edit{margin-top:4px;font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid var(--lime2);color:var(--lime);margin-right:4px}
 .empty{text-align:center;color:var(--muted);font-size:13px;padding:26px 10px}
 .empty b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px}
@@ -194,14 +195,15 @@ body.sheet-open .sheet{transform:translate(-50%,0)}
 <div class="scrim" data-close></div>
 <form class="sheet" id="form" autocomplete="off">
   <div class="grab"></div>
-  <div class="sh-head"><h3>New charging session</h3><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-head"><h3 id="shTitle">New charging session</h3><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="costbox">
     <div class="k">Amount paid</div>
     <div class="costin"><span>RM</span><input type="number" id="fCost" step="0.01" min="0" inputmode="decimal" placeholder="0.00" required></div>
     <div class="glow"></div>
   </div>
   <div class="fields">
-    <div class="f"><label for="fKwh">Energy (kWh)</label><input type="number" id="fKwh" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required></div>
+    <div class="f"><label for="fPrice">Price per kWh (RM)</label><input type="number" id="fPrice" step="0.001" min="0" inputmode="decimal" placeholder="0.00"></div>
+    <div class="f"><label for="fKwh">Energy received (kWh)</label><input type="number" id="fKwh" step="0.01" min="0.01" inputmode="decimal" placeholder="auto from price" required></div>
     <div class="f"><label for="fDate">Date</label><input type="date" id="fDate" required></div>
     <div class="f full"><label for="fStation">Station / location</label><input type="text" id="fStation" maxlength="80" placeholder="e.g. Gentari, Mid Valley" list="stList"></div>
     <div class="f full"><label>Charger type</label><div class="types" id="types"></div></div>
@@ -209,7 +211,7 @@ body.sheet-open .sheet{transform:translate(-50%,0)}
   </div>
   <datalist id="stList"></datalist>
   <div class="live"><span>Cost per kWh</span><b id="livePer">RM 0.00</b></div>
-  <button class="cta" type="submit">Save session</button>
+  <button class="cta" id="submitBtn" type="submit">Save session</button>
 </form>
 <div id="toast"></div>
 
@@ -222,6 +224,7 @@ try{sessions=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){sessions=[]}
 if(!Array.isArray(sessions))sessions=[];
 sessions.forEach(s=>{if(TYPE_MAP[s.type])s.type=TYPE_MAP[s.type]});
 let selType='AC';
+let editingId=null;
 
 const $=id=>document.getElementById(id);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(sessions));return true}catch(e){toast('This browser blocks saving data');return false}}
@@ -245,7 +248,7 @@ function rowHTML(x,withDel){
   const per=x.kwh>0?rm(x.cost/x.kwh)+'/kWh':'';
   return `<div class="row"><div class="ic">${iconFor(x.type)}</div>
   <div class="mid"><b>${esc(x.station||'Unnamed station')}</b><span>${fmtDate(x.date)} · ${fmt(x.kwh)} kWh · ${esc(x.type)}</span>${x.notes?`<span style="display:block">${esc(x.notes)}</span>`:''}</div>
-  <div class="end"><b>-${rm(x.cost)}</b><span>${per}</span>${withDel?`<br><button class="del" data-id="${esc(x.id)}" type="button">Delete</button>`:''}</div></div>`;
+  <div class="end"><b>-${rm(x.cost)}</b><span>${per}</span>${withDel?`<br><button class="edit" data-edit="${esc(x.id)}" type="button">Edit</button><button class="del" data-id="${esc(x.id)}" type="button">Delete</button>`:''}</div></div>`;
 }
 const EMPTY='<div class="list"><div class="empty"><b>No sessions yet</b>Tap the ⚡ button to log your first charge.</div></div>';
 
@@ -307,8 +310,22 @@ function go(v){
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function renderTypes(){$('types').innerHTML=TYPES.map(t=>`<button type="button" class="type${t===selType?' on':''}" data-type="${t}">${t}</button>`).join('')}
-function openSheet(){$('fDate').value=todayStr();renderTypes();updLive();document.body.classList.add('sheet-open');setTimeout(()=>$('fCost').focus(),320)}
+function openSheet(id){
+  const x=id?sessions.find(s=>s.id===id):null;
+  editingId=x?x.id:null;
+  $('shTitle').textContent=x?'Edit charging session':'New charging session';
+  $('submitBtn').textContent=x?'Update session':'Save session';
+  $('fCost').value=x?x.cost:'';
+  $('fPrice').value=x&&x.kwh>0?(x.cost/x.kwh).toFixed(3):'';
+  $('fKwh').value=x?x.kwh:'';
+  $('fDate').value=x?x.date:todayStr();
+  $('fStation').value=x?x.station:'';
+  $('fNotes').value=x?x.notes:'';
+  selType=x?x.type:'AC';
+  renderTypes();updLive();document.body.classList.add('sheet-open');setTimeout(()=>$('fCost').focus(),320);
+}
 function closeSheet(){document.body.classList.remove('sheet-open')}
+function autoKwh(){const c=parseFloat($('fCost').value),p=parseFloat($('fPrice').value);if(c>=0&&p>0)$('fKwh').value=(c/p).toFixed(2);updLive()}
 function updLive(){const c=parseFloat($('fCost').value),k=parseFloat($('fKwh').value);$('livePer').textContent=rm(c>=0&&k>0?c/k:0)}
 
 document.addEventListener('click',e=>{
@@ -316,20 +333,26 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-open]')){openSheet();return}
   if(e.target.closest('[data-close]')){closeSheet();return}
   const ty=e.target.closest('[data-type]');if(ty){selType=ty.dataset.type;renderTypes();return}
+  const ed=e.target.closest('[data-edit]');
+  if(ed){openSheet(ed.dataset.edit);return}
   const del=e.target.closest('.del');
   if(del){
     if(!del.classList.contains('armed')){del.classList.add('armed');del.textContent='Tap to confirm';setTimeout(()=>{del.classList.remove('armed');del.textContent='Delete'},3000);return}
     sessions=sessions.filter(x=>x.id!==del.dataset.id);save();render();toast('Session deleted');
   }
 });
-$('fCost').addEventListener('input',updLive);
+$('fCost').addEventListener('input',autoKwh);
+$('fPrice').addEventListener('input',autoKwh);
 $('fKwh').addEventListener('input',updLive);
 $('form').addEventListener('submit',e=>{
   e.preventDefault();
   const kwh=parseFloat($('fKwh').value),cost=parseFloat($('fCost').value);
   if(!(kwh>0)||!(cost>=0)){toast('Check the amount and kWh');return}
-  sessions.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:$('fDate').value||todayStr(),station:$('fStation').value.trim(),type:selType,kwh:Math.round(kwh*100)/100,cost:Math.round(cost*100)/100,notes:$('fNotes').value.trim()});
-  if(save()){['fCost','fKwh','fNotes'].forEach(id=>$(id).value='');closeSheet();render();go('home');toast('⚡ Session saved')}
+  const rec={date:$('fDate').value||todayStr(),station:$('fStation').value.trim(),type:selType,kwh:Math.round(kwh*100)/100,cost:Math.round(cost*100)/100,notes:$('fNotes').value.trim()};
+  if(editingId){const i=sessions.findIndex(s=>s.id===editingId);if(i>-1)sessions[i]={id:editingId,...rec}}
+  else sessions.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...rec});
+  const wasEdit=!!editingId;editingId=null;
+  if(save()){['fCost','fPrice','fKwh','fNotes'].forEach(id=>$(id).value='');closeSheet();render();go('home');toast(wasEdit?'Session updated':'⚡ Session saved')}
 });
 $('copyBtn').addEventListener('click',async()=>{
   const ta=$('csv');
