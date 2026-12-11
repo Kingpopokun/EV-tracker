@@ -97,6 +97,12 @@ body.car-open #carSheet{transform:translate(-50%,0)}
 .grab{width:44px;height:5px;border-radius:99px;background:var(--line);margin:0 auto 14px}
 .sh-head{display:flex;justify-content:space-between;align-items:center}
 .sh-head h3{margin:0;font-size:17px}
+.scanbtn{width:100%;margin-top:16px;padding:14px;border-radius:18px;border:1.5px dashed var(--lime2);color:var(--lime);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;background:#d4f53c0d}
+.scanbtn svg{width:20px;height:20px}
+.qrbox{margin-top:10px;padding:12px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:12.5px;line-height:1.5;color:var(--muted);word-break:break-all}
+.qrbox b{color:var(--lime)}
+.qrbox a{color:var(--lime)}
+.rcpt{color:var(--lime);font-size:11px;text-decoration:none}
 .costbox{text-align:center;margin:18px 0 8px}
 .costbox .k{font-size:12px;color:var(--muted)}
 .costin{display:flex;justify-content:center;align-items:baseline;gap:6px;margin-top:6px}
@@ -215,6 +221,9 @@ body.car-open #carSheet{transform:translate(-50%,0)}
 <form class="sheet" id="form" autocomplete="off">
   <div class="grab"></div>
   <div class="sh-head"><h3 id="shTitle">New charging session</h3><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <button type="button" class="scanbtn" id="scanBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>Scan receipt QR</button>
+  <input type="file" id="qrFile" accept="image/*" hidden>
+  <div class="qrbox" id="qrBox" hidden></div>
   <div class="costbox">
     <div class="k">Amount paid</div>
     <div class="costin"><span>RM</span><input type="number" id="fCost" step="0.01" min="0" inputmode="decimal" placeholder="0.00" required></div>
@@ -253,6 +262,7 @@ sessions.forEach(s=>{if(TYPE_MAP[s.type])s.type=TYPE_MAP[s.type]});
 let selType='AC';
 let editingId=null;
 let car=null;
+let scannedReceipt='';
 try{car=JSON.parse(localStorage.getItem('evcharge-car-v1')||'null')}catch(e){car=null}
 
 const $=id=>document.getElementById(id);
@@ -276,7 +286,7 @@ const iconFor=t=>t==='DC fast'?ICON_DC:t==='Home (AC)'?ICON_HOME:ICON_AC;
 function rowHTML(x,withDel){
   const per=x.kwh>0?rm(x.cost/x.kwh)+'/kWh':'';
   return `<div class="row"><div class="ic">${iconFor(x.type)}</div>
-  <div class="mid"><b>${esc(x.station||'Unnamed station')}</b><span>${fmtDate(x.date)} · ${fmt(x.kwh)} kWh · ${esc(x.type)}${x.model?' · '+esc(x.model):''}</span>${x.notes?`<span style="display:block">${esc(x.notes)}</span>`:''}</div>
+  <div class="mid"><b>${esc(x.station||'Unnamed station')}</b><span>${fmtDate(x.date)} · ${fmt(x.kwh)} kWh · ${esc(x.type)}${x.model?' · '+esc(x.model):''}</span>${x.notes?`<span style="display:block">${esc(x.notes)}</span>`:''}${x.receipt&&/^https?:\/\//i.test(x.receipt)?`<a class="rcpt" href="${esc(x.receipt)}" target="_blank" rel="noopener">🧾 View e-receipt</a>`:''}</div>
   <div class="end"><b>-${rm(x.cost)}</b><span>${per}</span>${withDel?`<br><button class="edit" data-edit="${esc(x.id)}" type="button">Edit</button><button class="del" data-id="${esc(x.id)}" type="button">Delete</button>`:''}</div></div>`;
 }
 const EMPTY='<div class="list"><div class="empty"><b>No sessions yet</b>Tap the ⚡ button to log your first charge.</div></div>';
@@ -351,6 +361,8 @@ function openSheet(id){
   $('fDate').value=x?x.date:todayStr();
   $('fStation').value=x?x.station:'';
   $('fNotes').value=x?x.notes:'';
+  scannedReceipt=x&&x.receipt?x.receipt:'';
+  $('qrBox').hidden=true;$('qrBox').innerHTML='';
   selType=x?x.type:'AC';
   renderTypes();updLive();document.body.classList.add('sheet-open');setTimeout(()=>$('fCost').focus(),320);
 }
@@ -398,7 +410,7 @@ $('form').addEventListener('submit',e=>{
   const kwh=parseFloat($('fKwh').value),cost=parseFloat($('fCost').value);
   if(!(kwh>0)||!(cost>=0)){toast('Check the amount and kWh');return}
   if(!car){toast('Set up your car first');openCar();return}
-  const rec={model:car.model,battery:car.battery,date:$('fDate').value||todayStr(),station:$('fStation').value.trim(),type:selType,kwh:Math.round(kwh*100)/100,cost:Math.round(cost*100)/100,notes:$('fNotes').value.trim()};
+  const rec={model:car.model,battery:car.battery,date:$('fDate').value||todayStr(),station:$('fStation').value.trim(),type:selType,kwh:Math.round(kwh*100)/100,cost:Math.round(cost*100)/100,notes:$('fNotes').value.trim(),receipt:scannedReceipt};
   if(editingId){const i=sessions.findIndex(s=>s.id===editingId);if(i>-1){const old=sessions[i];sessions[i]={id:editingId,...rec,model:old.model||rec.model,battery:old.battery||rec.battery}}}
   else sessions.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...rec});
   const wasEdit=!!editingId;editingId=null;
@@ -411,6 +423,53 @@ $('copyBtn').addEventListener('click',async()=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 $('cModel').innerHTML='<option value="">Select car model</option>'+CARS.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}${c.kwh?' ('+c.kwh+' kWh)':''}</option>`).join('');
+// ---- Receipt QR scanning ----
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function decodeQR(file){
+  const bmp=await createImageBitmap(file);
+  if('BarcodeDetector' in window){try{const r=await new BarcodeDetector({formats:['qr_code']}).detect(bmp);if(r.length)return r[0].rawValue}catch(e){}}
+  if(!window.jsQR){try{await loadScript('jsQR.js')}catch(e){await loadScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js')}}
+  const scale=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);
+  const ctx=c.getContext('2d');ctx.drawImage(bmp,0,0,c.width,c.height);
+  const img=ctx.getImageData(0,0,c.width,c.height);
+  const r=window.jsQR(img.data,c.width,c.height,{inversionAttempts:'attemptBoth'});
+  return r?r.data:null;
+}
+function parseReceipt(t){
+  const out={};
+  let s=t;try{s=decodeURIComponent(t.replace(/\+/g,' '))}catch(e){}
+  try{const j=JSON.parse(t);s=JSON.stringify(j)}catch(e){}
+  let m=s.match(/(\d+(?:\.\d+)?)\s*kwh/i)||s.match(/(?:kwh|energy|energi)[^\d]{0,15}(\d+(?:\.\d+)?)/i);
+  if(m)out.kwh=parseFloat(m[1]);
+  m=s.match(/(?:rm|myr)\s*:?\s*(\d+(?:\.\d+)?)/i)||s.match(/(?:total|amount|amt|jumlah|cost|paid)[^\d]{0,15}(\d+(?:\.\d+)?)/i);
+  if(m)out.cost=parseFloat(m[1]);
+  m=s.match(/(20\d{2})[-\/.](\d{2})[-\/.](\d{2})/);
+  if(m)out.date=`${m[1]}-${m[2]}-${m[3]}`;
+  else{m=s.match(/(\d{2})[-\/.](\d{2})[-\/.](20\d{2})/);if(m)out.date=`${m[3]}-${m[2]}-${m[1]}`}
+  out.isLink=/^https?:\/\//i.test(t.trim());
+  return out;
+}
+$('scanBtn').addEventListener('click',()=>$('qrFile').click());
+$('qrFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const box=$('qrBox');box.hidden=false;box.textContent='Reading QR…';
+  let text=null;
+  try{text=await decodeQR(f)}catch(err){text=null}
+  if(!text){box.innerHTML='<b>No QR code found.</b> Try a clearer, closer photo of the QR.';return}
+  scannedReceipt=text.trim();
+  const p=parseReceipt(text);
+  if(p.cost!=null)$('fCost').value=p.cost;
+  if(p.kwh!=null){$('fKwh').value=p.kwh;$('fPrice').value=''}
+  if(p.date)$('fDate').value=p.date;
+  updLive();
+  const found=[p.cost!=null?'RM '+fmt(p.cost):'',p.kwh!=null?fmt(p.kwh)+' kWh':'',p.date?fmtDate(p.date):''].filter(Boolean);
+  let html=found.length?`<b>Filled in: ${found.join(' · ')}</b><br>Check the values, then save.<br>`:'<b>QR read, but no kWh or RM found in it.</b> Please fill in the amounts yourself.<br>';
+  if(p.isLink)html+=`This QR is a link to your e-receipt. It will be saved with this session.<br><a href="${esc(text)}" target="_blank" rel="noopener">Open e-receipt ↗</a>`;
+  else html+=`<span style="opacity:.7">QR text: ${esc(text.slice(0,200))}${text.length>200?'…':''}</span>`;
+  box.innerHTML=html;
+});
+
 renderCar();
 save();render();
 </script>

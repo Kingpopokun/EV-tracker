@@ -10,13 +10,27 @@ android {
         applicationId 'com.kingpopokun.evtracker'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
+    }
+
+    // Fixed signing key so new builds install over the old app without losing data
+    signingConfigs {
+        fixed {
+            storeFile file('ev-tracker.keystore')
+            storePassword 'evtracker'
+            keyAlias 'evtracker'
+            keyPassword 'evtracker'
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.fixed
+        }
         release {
             minifyEnabled false
+            signingConfig signingConfigs.fixed
         }
     }
 
@@ -24,4 +38,8 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
 }
